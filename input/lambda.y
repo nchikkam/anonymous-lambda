@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+
 typedef struct Expr {
     enum { VAR_E, ABS_E, APP_E } type;
     union {
@@ -55,6 +56,70 @@ void print_expr(Expr* e) {
     }
     fflush(stdout);
 }
+
+Expr* substitute(Expr* body, const char* var, Expr* arg);
+Expr* substitute(Expr* body, const char* var, Expr* arg) {
+    if (!body) return NULL;
+
+    switch (body->type) {
+        case VAR_E:
+            if (strcmp(body->var, var) == 0) {
+                // IMPORTANT: must return a *copy* if you don’t want to share memory
+                return arg;  // you might clone it later
+            } else {
+                return make_var(body->var);
+            }
+
+        case ABS_E:
+            if (strcmp(body->abs.param, var) == 0) {
+                // Shadowed variable: no substitution
+                return make_abs(body->abs.param, body->abs.body);
+            } else {
+                return make_abs(body->abs.param, substitute(body->abs.body, var, arg));
+            }
+
+        case APP_E:
+            return make_app(
+                substitute(body->app.left, var, arg),
+                substitute(body->app.right, var, arg)
+            );
+    }
+
+    // Fallback (shouldn't reach here)
+    return NULL;
+}
+
+Expr* beta_reduce(Expr* e) {
+    if (!e) return NULL;
+
+    switch (e->type) {
+        case VAR_E:
+            return make_var(e->var);
+
+        case ABS_E:
+            return make_abs(e->abs.param, beta_reduce(e->abs.body));
+
+        case APP_E: {
+            Expr* left = beta_reduce(e->app.left);
+            Expr* right = beta_reduce(e->app.right);
+
+            if (left->type == ABS_E) {
+                Expr* result = substitute(left->abs.body, left->abs.param, right);
+                printf("Reducing: ");
+                print_expr(e); // original expression
+                printf("  →  ");
+                print_expr(result); // result
+                printf("\n");
+                return beta_reduce(result);
+            } else {
+                return make_app(left, right);
+            }
+        }
+    }
+
+    return NULL;
+}
+
 
 void yyerror(const char* s) {
     fprintf(stderr, "Error: %s\n", s);

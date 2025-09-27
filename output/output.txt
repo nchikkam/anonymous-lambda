@@ -1,0 +1,2 @@
+Enter a lambda expression:
+(λx.(x x) λx.(x x))
